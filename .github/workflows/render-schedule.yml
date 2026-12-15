@@ -6,9 +6,15 @@
 # minutes. Pinging alone can't stop those night-time wake-ups from draining the
 # allowance. A SUSPENDED service counts no hours and ignores traffic, so:
 #
-#   resume  00:00 UTC (05:30 IST) — 30 min early, because GitHub often starts
-#                                   scheduled jobs late, and a cold start takes ~1 min
-#   suspend 17:30 UTC (23:00 IST)
+#   open    05:30 IST → 23:00 IST   (running)
+#   closed  23:00 IST → 05:30 IST   (suspended)
+#
+# The action comes from the CLOCK (IST), never from which cron fired. GitHub
+# starts scheduled jobs late — in Dec 2026 the 23:00 "suspend" run was starting
+# 8–20 hours late, closing the shop every afternoon for 4–5 hours and leaving it
+# open all night. So this runs every 30 minutes, reads the service's real state
+# from the Render API, and only acts when it is wrong for the time of day. A late
+# or dropped run is corrected by the next one.
 #
 # That is ~17.5 h/day ≈ 545 h in a 31-day month, leaving ~200 h of headroom.
 # Overnight, visitors see Render's "service suspended" page.
@@ -24,8 +30,8 @@ name: Open and close the shop
 
 on:
   schedule:
-    - cron: '0 0 * * *'     # 05:30 IST → resume
-    - cron: '30 17 * * *'   # 23:00 IST → suspend
+    # Every 30 min (xx:05/xx:35 UTC = xx:35/xx:05 IST). Most runs change nothing.
+    - cron: '5,35 * * * *'
   workflow_dispatch:
     inputs:
       action:
@@ -45,18 +51,36 @@ jobs:
     steps:
       - name: Decide action
         id: pick
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
         run: |
+          # What SHOULD the state be right now? Open 05:30–23:00 IST.
+          ist_h=$(TZ=Asia/Kolkata date +%H); ist_m=$(TZ=Asia/Kolkata date +%M)
+          mins=$((10#$ist_h * 60 + 10#$ist_m))
           if [ -n "${{ inputs.action }}" ]; then
-            action="${{ inputs.action }}"
-          elif [ "${{ github.event.schedule }}" = "30 17 * * *" ]; then
-            action=suspend
+            want="${{ inputs.action }}"          # manual run: do exactly what was asked
+          elif [ "$mins" -ge 330 ] && [ "$mins" -lt 1380 ]; then
+            want=resume
           else
-            action=resume
+            want=suspend
+          fi
+
+          # What IS it? Render reports "suspended" or "not_suspended".
+          state=$(curl -sS --max-time 30 -H "Authorization: Bearer $RENDER_API_KEY" \
+            "https://api.render.com/v1/services/$RENDER_SERVICE_ID" | jq -r '.suspended // "unknown"' || echo unknown)
+          echo "IST ${ist_h}:${ist_m} → want $want; Render says $state"
+
+          action=$want
+          if [ -z "${{ inputs.action }}" ]; then
+            if [ "$want" = resume ] && [ "$state" = not_suspended ]; then action=none; fi
+            if [ "$want" = suspend ] && [ "$state" = suspended ]; then action=none; fi
           fi
           echo "action=$action" >> "$GITHUB_OUTPUT"
           echo "Action: $action"
 
       - name: Call Render API
+        if: steps.pick.outputs.action != 'none'
         env:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
           RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
