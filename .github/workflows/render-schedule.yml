@@ -6,17 +6,17 @@
 # minutes. Pinging alone can't stop those night-time wake-ups from draining the
 # allowance. A SUSPENDED service counts no hours and ignores traffic, so:
 #
-#   open    05:30 IST → 23:00 IST   (running)
-#   closed  23:00 IST → 05:30 IST   (suspended)
+#   open    09:00 IST → 20:00 IST   (running)
+#   closed  20:00 IST → 09:00 IST   (suspended)
 #
 # The action comes from the CLOCK (IST), never from which cron fired. GitHub
-# starts scheduled jobs late — in Dec 2026 the 23:00 "suspend" run was starting
+# starts scheduled jobs late — in Dec 2026 the nightly "suspend" run was starting
 # 8–20 hours late, closing the shop every afternoon for 4–5 hours and leaving it
 # open all night. So this runs every 30 minutes, reads the service's real state
 # from the Render API, and only acts when it is wrong for the time of day. A late
 # or dropped run is corrected by the next one.
 #
-# That is ~17.5 h/day ≈ 545 h in a 31-day month, leaving ~200 h of headroom.
+# That is ~11 h/day ≈ 341 h in a 31-day month. The 750 h are shared with aadhiracrackers (also ~11 h/day), about 682 h combined.
 # Overnight, visitors see Render's "service suspended" page.
 #
 # Needs two repository secrets (Settings → Secrets and variables → Actions):
@@ -55,12 +55,12 @@ jobs:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
           RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
         run: |
-          # What SHOULD the state be right now? Open 05:30–23:00 IST.
+          # What SHOULD the state be right now? Open 09:00–20:00 IST.
           ist_h=$(TZ=Asia/Kolkata date +%H); ist_m=$(TZ=Asia/Kolkata date +%M)
           mins=$((10#$ist_h * 60 + 10#$ist_m))
           if [ -n "${{ inputs.action }}" ]; then
             want="${{ inputs.action }}"          # manual run: do exactly what was asked
-          elif [ "$mins" -ge 330 ] && [ "$mins" -lt 1380 ]; then
+          elif [ "$mins" -ge 540 ] && [ "$mins" -lt 1200 ]; then
             want=resume
           else
             want=suspend
