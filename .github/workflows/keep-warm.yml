@@ -8,9 +8,9 @@
 # Why only part of the day: a Render workspace gets 750 free instance-hours per
 # calendar month and a 31-day month is 744 hours, so keeping the service up 24/7
 # leaves almost no headroom — and that budget is shared by EVERY free service in
-# the workspace. The shop's hours are 06:00–23:00 IST: render-schedule.yml
-# resumes the service at 05:30 IST and suspends it at 23:00 IST, and this pings
-# only in between (00:10–17:20 UTC = 05:40–22:50 IST). Pinging a suspended
+# the workspace. The shop's hours are 09:00–20:00 IST: render-schedule.yml
+# resumes the service at 09:00 IST and suspends it at 20:00 IST, and this pings
+# only in between (03:40–14:20 UTC = 09:10–19:50 IST). Pinging a suspended
 # service would just fail.
 #
 # /api/health is deliberately the target: it reads env vars only and makes NO
@@ -24,9 +24,9 @@ name: Keep site warm
 
 on:
   schedule:
-    - cron: '10-59/10 0 * * *'  # 00:10–00:50 UTC
-    - cron: '*/10 1-16 * * *'   # 01:00–16:50 UTC
-    - cron: '0-20/10 17 * * *'  # 17:00–17:20 UTC (suspend is at 17:30)
+    - cron: '40,50 3 * * *'  # 03:40-03:50 UTC = 09:10-09:20 IST
+    - cron: '*/10 4-13 * * *'   # 04:00–13:50 UTC
+    - cron: '0,10,20 14 * * *'  # 14:00–14:20 UTC (suspend is at 14:30 UTC)
   workflow_dispatch:             # lets you trigger a wake-up by hand
 
 jobs:
