@@ -17,7 +17,7 @@ export default function AdminLogin() {
     try {
       const { token, user } = await api.post<{ token: string; user: any }>('/auth/login', { email, password })
       if (user.role !== 'ADMIN') { toast.error('This is not an admin account.'); return }
-      login(token, user); toast.success('Welcome, admin'); navigate('/admin')
+      login(token, user); toast.success('Welcome, admin'); navigate('/admin/sales')
     } catch (e: any) { toast.error(e.message) } finally { setBusy(false) }
   }
 

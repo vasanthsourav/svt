@@ -157,3 +157,22 @@ model OrderItem {
   image      String?
   size       String?
 }
+
+// ── Shop (billing app) sales, uploaded by the SVT billing desktop app ──────────
+// The billing app computes every figure (same as its own Day Close) and uploads
+// one row per shop day; this site only stores and shows them. Amounts inside
+// `data` are RUPEES (as in the billing app), not paise. `date` is the shop's
+// local day (yyyy-MM-dd) — never derived from a timestamp here (server is UTC).
+model ShopDay {
+  date      String   @id
+  summary   Json     // day totals only (for trend charts without loading every bill)
+  data      Json     // everything: summary, hourly, bills, items, returns, advances
+  updatedAt DateTime @updatedAt
+}
+
+// Point-in-time lists from the billing app (open group orders, unpaid bills).
+model ShopSnapshot {
+  id        String   @id
+  data      Json
+  updatedAt DateTime @updatedAt
+}

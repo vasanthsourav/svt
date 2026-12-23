@@ -8,6 +8,8 @@ import { getCommissionPercent, setCommissionPercent, affiliateSummary } from '..
 import { getPlatformFeePercent, setPlatformFeePercent, platformSummary, settlePlatformFees } from '../services/platform.service'
 import { sendPayout } from '../services/payout.service'
 import { saveUpload } from '../services/storage.service'
+import { createShopSyncKey, shopSyncLinked } from '../services/shopSync.service'
+import bcrypt from 'bcryptjs'
 
 export const adminRouter = Router()
 adminRouter.use(requireAdmin)
@@ -403,4 +405,61 @@ adminRouter.post('/payouts/:id/reject', async (req, res) => {
   const id = Number(req.params.id)
   const updated = await db.payout.update({ where: { id }, data: { status: 'REJECTED' } })
   res.json({ ok: true, payout: { id: updated.id, status: updated.status } })
+})
+
+// ── Shop sales (uploaded by the billing desktop app) ─────────────────────────
+const ymd = /^\d{4}-\d{2}-\d{2}$/
+
+adminRouter.get('/shop/status', async (_req, res) => {
+  const [linked, last, snap, first] = await Promise.all([
+    shopSyncLinked(),
+    db.shopDay.findFirst({ orderBy: { updatedAt: 'desc' }, select: { updatedAt: true } }),
+    db.shopSnapshot.findUnique({ where: { id: 'current' }, select: { updatedAt: true } }),
+    db.shopDay.findFirst({ orderBy: { date: 'asc' }, select: { date: true } })
+  ])
+  const times = [last?.updatedAt, snap?.updatedAt].filter(Boolean) as Date[]
+  res.json({
+    linked,
+    lastUploadAt: times.length ? new Date(Math.max(...times.map((t) => t.getTime()))).toISOString() : null,
+    firstDate: first?.date ?? null
+  })
+})
+
+// A new upload key for the billing app. Shown once; making a new one stops the old one.
+adminRouter.post('/shop/key', async (_req, res) => {
+  res.json({ key: await createShopSyncKey() })
+})
+
+// Day totals for charts and tables (no bill lists).
+adminRouter.get('/shop/days', async (req, res) => {
+  const from = String(req.query.from || ''), to = String(req.query.to || '')
+  if (!ymd.test(from) || !ymd.test(to)) return res.status(400).json({ error: 'from and to must be yyyy-mm-dd' })
+  const rows = await db.shopDay.findMany({ where: { date: { gte: from, lte: to } }, select: { date: true, summary: true, updatedAt: true }, orderBy: { date: 'asc' } })
+  res.json({ days: rows })
+})
+
+// Everything about one day: bills with items, hourly, items, returns, advances.
+adminRouter.get('/shop/day/:date', async (req, res) => {
+  if (!ymd.test(req.params.date)) return res.status(400).json({ error: 'Bad date' })
+  const row = await db.shopDay.findUnique({ where: { date: req.params.date } })
+  res.json({ day: row ? { ...(row.data as object), updatedAt: row.updatedAt } : null })
+})
+
+// Open group orders and unpaid bills, as of the last upload.
+adminRouter.get('/shop/snapshot', async (_req, res) => {
+  const row = await db.shopSnapshot.findUnique({ where: { id: 'current' } })
+  res.json({ snapshot: row ? { ...(row.data as object), updatedAt: row.updatedAt } : null })
+})
+
+// ── Admin account ────────────────────────────────────────────────────────────
+adminRouter.post('/account/password', async (req, res) => {
+  const parsed = z.object({ current: z.string().min(1), next: z.string().min(8, 'Use at least 8 characters.') }).safeParse(req.body)
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message })
+  const me = (req as any).user as { id: number }
+  const user = await db.user.findUnique({ where: { id: me.id } })
+  if (!user?.passwordHash || !(await bcrypt.compare(parsed.data.current, user.passwordHash))) {
+    return res.status(400).json({ error: 'Current password is wrong.' })
+  }
+  await db.user.update({ where: { id: me.id }, data: { passwordHash: await bcrypt.hash(parsed.data.next, 10) } })
+  res.json({ ok: true })
 })

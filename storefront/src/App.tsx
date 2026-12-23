@@ -23,6 +23,8 @@ import AdminOrderDetail from './admin/AdminOrderDetail'
 import AdminAffiliates from './admin/AdminAffiliates'
 import AdminPayouts from './admin/AdminPayouts'
 import AdminPlatform from './admin/AdminPlatform'
+import AdminShopSales from './admin/AdminShopSales'
+import AdminAccount from './admin/AdminAccount'
 
 export default function App() {
   return (
@@ -55,6 +57,8 @@ export default function App() {
         <Route path="affiliates" element={<AdminAffiliates />} />
         <Route path="payouts" element={<AdminPayouts />} />
         <Route path="platform" element={<AdminPlatform />} />
+        <Route path="sales" element={<AdminShopSales />} />
+        <Route path="account" element={<AdminAccount />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

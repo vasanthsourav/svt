@@ -10,6 +10,7 @@ import { ordersRouter } from './routes/orders.routes'
 import { adminRouter } from './routes/admin.routes'
 import { affiliateRouter } from './routes/affiliate.routes'
 import { tryonRouter } from './routes/tryon.routes'
+import { shopSyncRouter } from './routes/shopSync.routes'
 import { recordReferralClick } from './services/affiliate.service'
 import { razorpayConfigured } from './services/razorpay.service'
 import { cashfreeConfigured, cashfreeEnv, cashfreeSplitEnabled } from './services/cashfree.service'
@@ -53,6 +54,7 @@ app.use('/api/orders', ordersRouter)
 app.use('/api/admin', adminRouter)
 app.use('/api/affiliate', affiliateRouter)
 app.use('/api/tryon', tryonRouter)
+app.use('/api/shop-sync', shopSyncRouter) // billing desktop app uploads (X-Shop-Key)
 
 // Central error handler (incl. multer file-size errors).
 app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

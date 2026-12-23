@@ -61,7 +61,7 @@ async function main() {
     update: { role: 'ADMIN', name },
     create: { email, role: 'ADMIN', passwordHash, name }
   })
-  console.log(`✓ Admin ready: ${email} / ${password}`)
+  console.log(`✓ Admin ready: ${email}`) // never print the password into the logs
 
   // Products (only if catalogue is empty, so re-seeding doesn't duplicate)
   const count = await db.product.count()
