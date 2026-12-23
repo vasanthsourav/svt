@@ -199,7 +199,7 @@ export default function AdminShopSales() {
         {status?.lastUploadAt
           ? <>Last update from the shop <b>{ago(status.lastUploadAt)}</b> ({dateIST(status.lastUploadAt)} {timeIST(status.lastUploadAt)}).</>
           : <>No upload from the shop yet.</>}
-        <span className="text-stone-500">The billing app uploads every 2 hours (9, 11, 1, 3, 5 and 7 o'clock) while the shop computer is on and online.</span>
+        <span className="text-stone-500">The billing app uploads every 2 hours (9, 11, 1, 3, 5 and 7 o'clock) and at 7:55 pm while the shop computer is on and online.</span>
         {stale && <span>The figures may be behind.</span>}
       </div>
 
@@ -736,9 +736,10 @@ function Waiting() {
       <h1 className="font-serif uppercase tracking-tight text-2xl sm:text-3xl text-maroon mb-2">Shop Sales</h1>
       <div className="card p-5 space-y-2 text-sm text-stone-600">
         <h2 className="font-semibold text-stone-800">Waiting for the first upload from the shop</h2>
-        <p>Nothing to set up here. Once the latest SVT Billing app is installed on the shop computer, it sends all bills
-          from the first one to today, then new figures every 2 hours (9, 11, 1, 3, 5 and 7 o'clock).</p>
-        <p>To send straight away: SVT Billing → Settings → Owner's Web Dashboard → <b>Upload now</b>.</p>
+        <p>Nothing to set up here. Once the latest SVT Billing app is installed on the shop computer and opened, it sends
+          all bills from the first one to today within a minute, then new figures every 2 hours (9, 11, 1, 3, 5 and
+          7 o'clock) and at 7:55 pm. It runs in the background; nothing about it is shown in the billing app.</p>
+        <p>If nothing arrives, check that the shop computer is on, the SVT app is open and the shop has internet.</p>
       </div>
     </div>
   )
