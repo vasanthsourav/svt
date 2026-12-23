@@ -17,8 +17,8 @@ const body = z.object({
 })
 
 shopSyncRouter.post('/', async (req, res) => {
-  if (!(await checkShopSyncKey(req.header('x-shop-key') || undefined))) {
-    return res.status(401).json({ error: 'Upload key not recognised. Make a new key on the website (Admin → Shop Sales) and paste it into the billing app.' })
+  if (!checkShopSyncKey(req.header('x-shop-key') || undefined)) {
+    return res.status(401).json({ error: 'Not the SVT billing app (upload key not recognised). Install the latest billing app.' })
   }
   const parsed = body.safeParse(req.body)
   if (!parsed.success) return res.status(400).json({ error: 'Bad upload: ' + parsed.error.issues[0]?.message })

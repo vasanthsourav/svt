@@ -8,7 +8,6 @@ import { getCommissionPercent, setCommissionPercent, affiliateSummary } from '..
 import { getPlatformFeePercent, setPlatformFeePercent, platformSummary, settlePlatformFees } from '../services/platform.service'
 import { sendPayout } from '../services/payout.service'
 import { saveUpload } from '../services/storage.service'
-import { createShopSyncKey, shopSyncLinked } from '../services/shopSync.service'
 import bcrypt from 'bcryptjs'
 
 export const adminRouter = Router()
@@ -411,23 +410,17 @@ adminRouter.post('/payouts/:id/reject', async (req, res) => {
 const ymd = /^\d{4}-\d{2}-\d{2}$/
 
 adminRouter.get('/shop/status', async (_req, res) => {
-  const [linked, last, snap, first] = await Promise.all([
-    shopSyncLinked(),
+  const [last, snap, first] = await Promise.all([
     db.shopDay.findFirst({ orderBy: { updatedAt: 'desc' }, select: { updatedAt: true } }),
     db.shopSnapshot.findUnique({ where: { id: 'current' }, select: { updatedAt: true } }),
     db.shopDay.findFirst({ orderBy: { date: 'asc' }, select: { date: true } })
   ])
   const times = [last?.updatedAt, snap?.updatedAt].filter(Boolean) as Date[]
   res.json({
-    linked,
+    linked: !!(last || snap), // true once the billing app has uploaded anything
     lastUploadAt: times.length ? new Date(Math.max(...times.map((t) => t.getTime()))).toISOString() : null,
     firstDate: first?.date ?? null
   })
-})
-
-// A new upload key for the billing app. Shown once; making a new one stops the old one.
-adminRouter.post('/shop/key', async (_req, res) => {
-  res.json({ key: await createShopSyncKey() })
 })
 
 // Day totals for charts and tables (no bill lists).

@@ -174,9 +174,9 @@ export default function AdminShopSales() {
     return () => clearInterval(t)
   }, [date])
 
-  const stale = status?.lastUploadAt ? Date.now() - new Date(status.lastUploadAt).getTime() > 20 * 60_000 : true
+  const stale = status?.lastUploadAt ? Date.now() - new Date(status.lastUploadAt).getTime() > 2.5 * 60 * 60_000 : true // uploads come every 2 hours
 
-  if (status && !status.linked) return <Connect onDone={() => setTick((x) => x + 1)} first />
+  if (status && !status.linked) return <Waiting />
 
   return (
     <div>
@@ -199,7 +199,8 @@ export default function AdminShopSales() {
         {status?.lastUploadAt
           ? <>Last update from the shop <b>{ago(status.lastUploadAt)}</b> ({dateIST(status.lastUploadAt)} {timeIST(status.lastUploadAt)}).</>
           : <>No upload from the shop yet.</>}
-        {stale && <span>The figures may be behind — the billing app uploads every 5 minutes while the shop computer is on and online.</span>}
+        <span className="text-stone-500">The billing app uploads every 2 hours (9, 11, 1, 3, 5 and 7 o'clock) while the shop computer is on and online.</span>
+        {stale && <span>The figures may be behind.</span>}
       </div>
 
       <div className="flex gap-1 overflow-x-auto border-b border-stone-200 mb-5 -mx-1 px-1">
@@ -224,10 +225,6 @@ export default function AdminShopSales() {
         </>
       )}
 
-      <details className="mt-10 text-sm text-stone-500">
-        <summary className="cursor-pointer select-none">Billing app connection</summary>
-        <div className="mt-3"><Connect onDone={() => setTick((x) => x + 1)} /></div>
-      </details>
     </div>
   )
 }
@@ -732,39 +729,16 @@ function Credit({ snap }: { snap: Snapshot | null }) {
   )
 }
 
-// ── Connecting the billing app ───────────────────────────────────────────────
-function Connect({ onDone, first }: { onDone: () => void; first?: boolean }) {
-  const [key, setKey] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const make = async () => {
-    if (!first && !window.confirm('Make a new key? The billing app stops uploading until the new key is pasted into it.')) return
-    setBusy(true); setError(null)
-    try { setKey((await api.post<{ key: string }>('/admin/shop/key')).key) } catch (e: any) { setError(e.message) } finally { setBusy(false) }
-  }
+// ── Before the first upload ──────────────────────────────────────────────────
+function Waiting() {
   return (
-    <div className={first ? 'max-w-2xl' : ''}>
-      {first && <h1 className="font-serif uppercase tracking-tight text-2xl sm:text-3xl text-maroon mb-2">Shop Sales</h1>}
-      <div className="card p-5 space-y-3">
-        <h2 className="font-semibold text-stone-800">Connect the billing app</h2>
-        <ol className="list-decimal list-inside text-sm text-stone-600 space-y-1">
-          <li>Click <b>Make upload key</b> and copy the key (it is shown only once).</li>
-          <li>On the shop computer open SVT Billing → <b>Settings → Owner's Web Dashboard</b>.</li>
-          <li>Paste the key into <b>Upload key</b>, press <b>Save</b>, then <b>Upload now</b>.</li>
-        </ol>
-        {key ? (
-          <div className="space-y-2">
-            <div className="flex gap-2">
-              <input readOnly className="input font-mono text-xs flex-1" value={key} onFocus={(e) => e.target.select()} />
-              <button className="btn-primary text-sm" onClick={() => navigator.clipboard?.writeText(key)}>Copy</button>
-            </div>
-            <p className="text-xs text-amber-700">Keep it private. Anyone with it can upload figures to this page.</p>
-            <button className="btn-ghost text-sm" onClick={() => { setKey(null); onDone() }}>Done</button>
-          </div>
-        ) : (
-          <button className="btn-primary text-sm" disabled={busy} onClick={make}>{busy ? 'Making…' : first ? 'Make upload key' : 'Make a new upload key'}</button>
-        )}
-        {error && <p className="text-sm text-rose-700">{error}</p>}
+    <div className="max-w-2xl">
+      <h1 className="font-serif uppercase tracking-tight text-2xl sm:text-3xl text-maroon mb-2">Shop Sales</h1>
+      <div className="card p-5 space-y-2 text-sm text-stone-600">
+        <h2 className="font-semibold text-stone-800">Waiting for the first upload from the shop</h2>
+        <p>Nothing to set up here. Once the latest SVT Billing app is installed on the shop computer, it sends all bills
+          from the first one to today, then new figures every 2 hours (9, 11, 1, 3, 5 and 7 o'clock).</p>
+        <p>To send straight away: SVT Billing → Settings → Owner's Web Dashboard → <b>Upload now</b>.</p>
       </div>
     </div>
   )
