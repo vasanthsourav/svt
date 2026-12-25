@@ -105,7 +105,7 @@ jobs:
         run: |
           # Resuming triggers a fresh start; poll until it answers so the shop
           # is already warm when customers arrive.
-          for i in $(seq 1 16); do
+          for i in $(seq 1 30); do
             code=$(curl -sSL -o /dev/null -w '%{http_code}' --max-time 60 \
               https://www.svtkvp.in/api/health || echo 000)
             echo "Attempt $i: HTTP $code"
