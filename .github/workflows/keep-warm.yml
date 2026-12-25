@@ -1,33 +1,21 @@
-# Keeps the Render free-tier service awake during shopping hours.
+# Keeps the Render free-tier service awake during shopping hours, 09:00-20:00 IST.
 #
-# Render suspends a free service after 15 minutes without inbound traffic, and
-# waking it takes about a minute — which is what customers experience as the site
-# "getting stuck" on first load. Pinging it more often than every 15 minutes
-# prevents the sleep in the first place.
+# render-schedule.yml resumes svt-shop at 09:00 IST and suspends it at 20:00 IST.
+# This pings /api/health every 10 minutes in between (09:10-19:50 IST) so the
+# free service does not spin down after 15 minutes without traffic. /api/health
+# makes no database query, so this does not keep Neon awake.
 #
-# Why only part of the day: a Render workspace gets 750 free instance-hours per
-# calendar month and a 31-day month is 744 hours, so keeping the service up 24/7
-# leaves almost no headroom — and that budget is shared by EVERY free service in
-# the workspace. The shop's hours are 09:00–20:00 IST: render-schedule.yml
-# resumes the service at 09:00 IST and suspends it at 20:00 IST, and this pings
-# only in between (03:40–14:20 UTC = 09:10–19:50 IST). Pinging a suspended
-# service would just fail.
-#
-# /api/health is deliberately the target: it reads env vars only and makes NO
-# database query, so this keeps Render awake without also keeping the Neon
-# database awake and burning its separate free compute-hour allowance.
-#
-# Note GitHub may run scheduled jobs late under load. render-schedule.yml
-# re-enables this workflow daily so the 60-day inactivity rule never turns it off.
-
+# GitHub scheduled runs can start hours late. The IST clock guard below is
+# therefore essential: a delayed scheduled run outside 09:00-20:00 IST exits
+# successfully without pinging the suspended service. Manual runs always ping.
 name: Keep site warm
 
 on:
   schedule:
-    - cron: '40,50 3 * * *'  # 03:40-03:50 UTC = 09:10-09:20 IST
-    - cron: '*/10 4-13 * * *'   # 04:00–13:50 UTC
-    - cron: '0,10,20 14 * * *'  # 14:00–14:20 UTC (suspend is at 14:30 UTC)
-  workflow_dispatch:             # lets you trigger a wake-up by hand
+    - cron: '40,50 3 * * *' # 03:40-03:50 UTC = 09:10-09:20 IST
+    - cron: '*/10 4-13 * * *' # 04:00-13:50 UTC = 09:30-19:20 IST
+    - cron: '0,10,20 14 * * *' # 14:00-14:20 UTC = 19:30-19:50 IST
+  workflow_dispatch: # lets you trigger a wake-up by hand
 
 jobs:
   ping:
@@ -35,15 +23,28 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Ping health endpoint
+        env:
+          EVENT_NAME: ${{ github.event_name }}
         run: |
-          # --max-time 90 because a cold start legitimately takes ~60s; the point
-          # of this request is to BE the wake-up when the service has dropped off.
-          code=$(curl -sSL -o /tmp/body.txt -w '%{http_code}' --max-time 90 \
-            https://www.svtkvp.in/api/health || echo 000)
-          echo "HTTP $code"
-          cat /tmp/body.txt || true
-          echo
-          if [ "$code" != "200" ]; then
-            echo "::error::Health check returned $code"
-            exit 1
+          ist_minutes=$((10#$(TZ=Asia/Kolkata date +%H) * 60 + 10#$(TZ=Asia/Kolkata date +%M)))
+          echo "IST time: $(TZ=Asia/Kolkata date '+%H:%M') (event: $EVENT_NAME)"
+          if [ "$EVENT_NAME" = "schedule" ] && { [ "$ist_minutes" -lt 540 ] || [ "$ist_minutes" -ge 1200 ]; }; then
+            echo "Outside 09:00-20:00 IST; skipping ping so a delayed run does not hit the suspended service."
+            exit 0
           fi
+          code=000
+          for attempt in 1 2 3; do
+            code=$(curl -sSL -o /tmp/body.txt -w '%{http_code}' --max-time 60 https://www.svtkvp.in/api/health || true)
+            code=${code:-000}
+            echo "Attempt $attempt: HTTP $code"
+            cat /tmp/body.txt 2>/dev/null || true
+            echo
+            if [ "$code" = "200" ]; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              sleep 20
+            fi
+          done
+          echo "::error::Health check returned $code"
+          exit 1
